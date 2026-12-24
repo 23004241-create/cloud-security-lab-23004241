@@ -110,3 +110,17 @@
     margin-bottom: 8px;
     font-size: 0.95rem;
   }
+body {
+  font-family: 'Roboto', 'Segoe UI', sans-serif;
+}
+
+.external-img-box {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.external-img {
+  border-radius: 8px;
+  max-width: 100%;
+  height: auto;
+}
