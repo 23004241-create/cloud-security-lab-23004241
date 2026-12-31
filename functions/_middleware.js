@@ -1,3 +1,36 @@
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+  "Content-Security-Policy":
+    "default-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://github.githubassets.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+};
+
+function withSecurityHeaders(response) {
+  const newHeaders = new Headers(response.headers);
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    newHeaders.set(key, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: newHeaders,
+  });
+}
+
+function redirectWithHeaders(location, status = 302) {
+  return withSecurityHeaders(
+    new Response(null, {
+      status,
+      headers: { Location: location },
+    })
+  );
+}
+
 function base64UrlDecode(str) {
   const base64 = str.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -65,7 +98,7 @@ export async function onRequest(context) {
   try {
     decodedPath = decodeURIComponent(decodedPath);
   } catch {
-    return new Response("Bad Request", { status: 400 });
+    return withSecurityHeaders(new Response("Bad Request", { status: 400 }));
   }
   const normalizedPath = decodedPath.toLowerCase().replace(/\/+/g, "/");
 
@@ -79,12 +112,7 @@ export async function onRequest(context) {
 
   const token = getCookie(context.request.headers.get("Cookie"), "cf_lab_session");
   if (!token) {
-    return Response.redirect(`${url.origin}/login.html?reason=unauthenticated`, 302);
-  }
-
-  const payload = await verifyJwtHS256(token, sessionSecret);
-  if (!payload || !payload.username) {
-    return Response.redirect(`${url.origin}/login.html?reason=invalid_token`, 302);
+    return redirectWithHeaders(`${url.origin}/login.html?reason=unauthenticated`, 302); }  const payload = await verifyJwtHS256(token, sessionSecret); if (!payload \vert{}\vert{} !payload.username) { return redirectWithHeaders(`${url.origin}/login.html?reason=invalid_token`, 302);
   }
 
   const allowedUsers = allowedRaw
@@ -97,20 +125,4 @@ export async function onRequest(context) {
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>403 Forbidden – Không có quyền truy cập</title>
-</head>
-<body style="font-family:sans-serif; max-width:600px; margin:60px auto; padding:24px;">
-  <h1 style="color:#b91c1c;">403 – Truy cập bị từ chối</h1>
-  <p>Tài khoản GitHub <strong>${String(payload.username)}</strong> đã xác thực thành công, nhưng không nằm trong danh sách <code>ALLOWED_USERS</code>.</p>
-  <p><a href="/api/logout">Đăng xuất</a> | <a href="/">Quay lại trang chủ</a></p>
-  <footer style="margin-top:32px; color:#555; font-size:14px;">Lâm Đinh Thuận – MSSV: 23004241</footer>
-</body>
-</html>`;
-    return new Response(html403, {
-      status: 403,
-      headers: { "Content-Type": "text/html; charset=utf-8" },
-    });
-  }
-
-  return context.next();
-}
+  <title>403 Forbidden – Không
