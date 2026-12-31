@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cổng Đăng Nhập – IAM &amp; Zero Trust</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main style="max-width:680px; margin:60px auto; padding:24px; background:#fff; border-radius:10px; box-shadow:0 4px 14px rgba(0,0,0,0.08);">
+    <h1>Cổng Kiểm Soát Truy Cập (Access Gate)</h1>
+    <p>Khu vực <strong>/admin</strong> được bảo vệ bởi xác thực <strong>GitHub OAuth 2.0</strong> và chính sách phân quyền <strong>ALLOWED_USERS</strong>.</p>
+    <p>Theo nguyên lý <strong>Zero Trust (Never Trust, Always Verify)</strong>, mọi yêu cầu đều phải xác minh danh tính và quyền trước khi được phép truy cập.</p>
+
+    <div style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+      <a href="/api/login" style="display:inline-block; padding:12px 20px; background:#0f4c81; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">
+        Đăng nhập bằng GitHub (OAuth 2.0)
+      </a>
+      <a href="/" style="display:inline-block; padding:12px 20px; background:#e5e7eb; color:#111; text-decoration:none; border-radius:6px;">
+        Quay lại trang chủ
+      </a>
+    </div>
+  </main>
+
+  <footer style="text-align:center; padding:16px; color:#555; font-size:14px; margin-top:32px;">
+    Lâm Đinh Thuận – MSSV: 23004241
+  </footer>
+</body>
+</html>
