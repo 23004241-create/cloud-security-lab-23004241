@@ -104,7 +104,7 @@ export async function onRequestGet(context) {
     username,
     provider: "github",
     iat: now,
-    exp: now + 3600, // hết hạn sau 1 giờ
+    exp: now + 15, // tạm hạ xuống 15 giây để thí nghiệm Nhiệm vụ 14
   };
 
   const jwt = await signJwtHS256(payload, sessionSecret);
@@ -114,7 +114,7 @@ export async function onRequestGet(context) {
   headers.set("Location", `${url.origin}/admin/`);
   headers.append(
     "Set-Cookie",
-    `cf_lab_session=${jwt}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600`
+    `cf_lab_session=${jwt}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=15`
   );
   headers.append(
     "Set-Cookie",
