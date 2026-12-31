@@ -102,7 +102,7 @@ export async function onRequest(context) {
   }
   const normalizedPath = decodedPath.toLowerCase().replace(/\/+/g, "/");
 
-  // Chỉ chặn khu vực /admin, các trang khác (trang chủ, CSS, /api/*, /login.html) cho đi tiếp
+  // Chỉ chặn khu vực /admin, các trang khác cho đi tiếp
   if (!normalizedPath.startsWith("/admin")) {
     return context.next();
   }
@@ -112,7 +112,12 @@ export async function onRequest(context) {
 
   const token = getCookie(context.request.headers.get("Cookie"), "cf_lab_session");
   if (!token) {
-    return redirectWithHeaders(`${url.origin}/login.html?reason=unauthenticated`, 302); }  const payload = await verifyJwtHS256(token, sessionSecret); if (!payload \vert{}\vert{} !payload.username) { return redirectWithHeaders(`${url.origin}/login.html?reason=invalid_token`, 302);
+    return redirectWithHeaders(`${url.origin}/login.html?reason=unauthenticated`, 302);
+  }
+
+  const payload = await verifyJwtHS256(token, sessionSecret);
+  if (!payload || !payload.username) {
+    return redirectWithHeaders(`${url.origin}/login.html?reason=invalid_token`, 302);
   }
 
   const allowedUsers = allowedRaw
@@ -125,4 +130,26 @@ export async function onRequest(context) {
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>403 Forbidden – Không
+  <title>403 Forbidden – Không có quyền truy cập</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>403 – Truy cập bị từ chối</h1>
+    <p>Tài khoản GitHub <strong>${String(payload.username)}</strong> đã xác thực thành công, nhưng không nằm trong danh sách <code>ALLOWED_USERS</code>.</p>
+    <p><a href="/api/logout">Đăng xuất</a> | <a href="/">Quay lại trang chủ</a></p>
+    <footer>Lâm Đinh Thuận – MSSV: 23004241</footer>
+  </main>
+</body>
+</html>`;
+    return withSecurityHeaders(
+      new Response(html403, {
+        status: 403,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      })
+    );
+  }
+
+  const response = await context.next();
+  return withSecurityHeaders(response);
+}
