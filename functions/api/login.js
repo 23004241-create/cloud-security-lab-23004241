@@ -10,3 +10,4 @@ export async function onRequestGet(context) {
 
   return Response.redirect(githubAuthUrl.toString(), 302);
 }
+// trigger redeploy
