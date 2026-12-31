@@ -7,6 +7,16 @@ function base64UrlEncode(input) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+function getCookie(cookieHeader, name) {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=");
+  }
+  return null;
+}
+
 async function signJwtHS256(payload, secret) {
   const header = { alg: "HS256", typ: "JWT" };
   const encodedHeader = base64UrlEncode(JSON.stringify(header));
@@ -28,7 +38,15 @@ async function signJwtHS256(payload, secret) {
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const code = url.searchParams.get("code");
+  const stateFromUrl = url.searchParams.get("state");
+  const stateFromCookie = getCookie(context.request.headers.get("Cookie"), "oauth_state");
 
+  // 1. Kiểm tra state chống tấn công Login CSRF
+  if (!stateFromUrl || !stateFromCookie || stateFromUrl !== stateFromCookie) {
+    return Response.redirect(`${url.origin}/login.html?reason=invalid_state`, 302);
+  }
+
+  // 2. Kiểm tra code từ GitHub
   if (!code) {
     return Response.redirect(`${url.origin}/login.html?reason=oauth_cancelled`, 302);
   }
@@ -41,7 +59,7 @@ export async function onRequestGet(context) {
     return Response.redirect(`${url.origin}/login.html?reason=token_failed`, 302);
   }
 
-  // Đổi code lấy access token từ GitHub
+  // 3. Đổi code lấy access token từ GitHub
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: {
@@ -65,7 +83,7 @@ export async function onRequestGet(context) {
     return Response.redirect(`${url.origin}/login.html?reason=token_failed`, 302);
   }
 
-  // Hỏi GitHub API để lấy username
+  // 4. Hỏi GitHub API để lấy username
   const userRes = await fetch("https://api.github.com/user", {
     headers: {
       Authorization: `Bearer ${tokenData.access_token}`,
@@ -91,11 +109,17 @@ export async function onRequestGet(context) {
 
   const jwt = await signJwtHS256(payload, sessionSecret);
 
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: `${url.origin}/admin/`,
-      "Set-Cookie": `cf_lab_session=${jwt}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600`,
-    },
-  });
+  // 5. Gắn cookie phiên mới và xóa cookie tạm oauth_state
+  const headers = new Headers();
+  headers.set("Location", `${url.origin}/admin/`);
+  headers.append(
+    "Set-Cookie",
+    `cf_lab_session=${jwt}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600`
+  );
+  headers.append(
+    "Set-Cookie",
+    "oauth_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
+  );
+
+  return new Response(null, { status: 302, headers });
 }
