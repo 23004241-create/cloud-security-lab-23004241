@@ -118,7 +118,6 @@ async function verifyJwtHS256(token, secret) {
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
-  // Giải mã URL (xử lý %61dmin -> /admin) và chuẩn hóa đường dẫn
   let decodedPath = url.pathname;
   try {
     decodedPath = decodeURIComponent(decodedPath);
@@ -127,7 +126,6 @@ export async function onRequest(context) {
   }
   const normalizedPath = decodedPath.toLowerCase().replace(/\/+/g, "/");
 
-  // Chỉ chặn khu vực /admin, các trang khác cho đi tiếp
   if (!normalizedPath.startsWith("/admin")) {
     return context.next();
   }
@@ -135,6 +133,7 @@ export async function onRequest(context) {
   const sessionSecret = context.env.SESSION_SECRET;
   const allowedRaw = context.env.ALLOWED_USERS || "";
   const adminRaw = context.env.ADMIN_USERS || "";
+  const allowedCountryRaw = context.env.ALLOWED_COUNTRY || "";
 
   const token = getCookie(context.request.headers.get("Cookie"), "cf_lab_session");
   if (!token) {
@@ -157,6 +156,23 @@ export async function onRequest(context) {
     return forbiddenResponse(
       payload.username,
       "Bạn không nằm trong danh sách <code>ALLOWED_USERS</code>."
+    );
+  }
+
+  // Kiểm tra điều kiện ngữ cảnh: Quốc gia truy cập (ALLOWED_COUNTRY)
+  const country = context.request.cf && context.request.cf.country
+    ? String(context.request.cf.country).toUpperCase()
+    : "";
+
+  const allowedCountries = allowedCountryRaw
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+
+  if (!country || !allowedCountries.includes(country)) {
+    return forbiddenResponse(
+      payload.username,
+      "Truy cập bị từ chối do điều kiện vị trí/quốc gia không được phép."
     );
   }
 
