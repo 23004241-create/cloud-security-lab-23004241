@@ -31,6 +31,31 @@ function redirectWithHeaders(location, status = 302) {
   );
 }
 
+function forbiddenResponse(username, message) {
+  const html403 = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>403 Forbidden – Không có quyền truy cập</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>403 – Truy cập bị từ chối</h1>
+    <p>Tài khoản GitHub <strong>${String(username)}</strong>: ${message}</p>
+    <p><a href="/admin/">Quay lại /admin/</a> | <a href="/api/logout">Đăng xuất</a> | <a href="/">Trang chủ</a></p>
+    <footer>Lâm Đinh Thuận – MSSV: 23004241</footer>
+  </main>
+</body>
+</html>`;
+  return withSecurityHeaders(
+    new Response(html403, {
+      status: 403,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    })
+  );
+}
+
 function base64UrlDecode(str) {
   const base64 = str.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -109,6 +134,7 @@ export async function onRequest(context) {
 
   const sessionSecret = context.env.SESSION_SECRET;
   const allowedRaw = context.env.ALLOWED_USERS || "";
+  const adminRaw = context.env.ADMIN_USERS || "";
 
   const token = getCookie(context.request.headers.get("Cookie"), "cf_lab_session");
   if (!token) {
@@ -120,34 +146,33 @@ export async function onRequest(context) {
     return redirectWithHeaders(`${url.origin}/login.html?reason=invalid_token`, 302);
   }
 
+  const currentUser = String(payload.username).toLowerCase();
+
   const allowedUsers = allowedRaw
     .split(",")
     .map((u) => u.trim().toLowerCase())
     .filter(Boolean);
 
-  if (!allowedUsers.includes(String(payload.username).toLowerCase())) {
-    const html403 = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <title>403 Forbidden – Không có quyền truy cập</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <main class="card">
-    <h1>403 – Truy cập bị từ chối</h1>
-    <p>Tài khoản GitHub <strong>${String(payload.username)}</strong> đã xác thực thành công, nhưng không nằm trong danh sách <code>ALLOWED_USERS</code>.</p>
-    <p><a href="/api/logout">Đăng xuất</a> | <a href="/">Quay lại trang chủ</a></p>
-    <footer>Lâm Đinh Thuận – MSSV: 23004241</footer>
-  </main>
-</body>
-</html>`;
-    return withSecurityHeaders(
-      new Response(html403, {
-        status: 403,
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      })
+  if (!allowedUsers.includes(currentUser)) {
+    return forbiddenResponse(
+      payload.username,
+      "Bạn không nằm trong danh sách <code>ALLOWED_USERS</code>."
     );
+  }
+
+  // Kiểm tra vai trò Quản trị (RBAC) cho khu vực /admin/quan-tri
+  if (normalizedPath.startsWith("/admin/quan-tri")) {
+    const adminUsers = adminRaw
+      .split(",")
+      .map((u) => u.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (!adminUsers.includes(currentUser)) {
+      return forbiddenResponse(
+        payload.username,
+        "Bạn chỉ có quyền Thành viên, không có vai trò Quản trị (<code>ADMIN_USERS</code>)."
+      );
+    }
   }
 
   const response = await context.next();
